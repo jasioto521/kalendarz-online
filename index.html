@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalendarz Miesięczny</title>
+<style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
+    h1, h2 { text-align: center; }
+    #navigation { text-align: center; margin-bottom: 10px; }
+    button { padding: 5px 10px; margin: 0 5px; }
+    #calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 20px; }
+    .day { background: #fff; padding: 10px; border-radius: 5px; box-shadow: 0 0 5px rgba(0,0,0,0.1); cursor: pointer; min-height: 60px; position: relative; }
+    .day:hover { background: #e0f7fa; }
+    .day-number { font-weight: bold; margin-bottom: 5px; }
+    #wydarzenieForm { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); margin-bottom: 20px; display: none; }
+    input, select, button { padding: 8px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+    ul { list-style: none; padding: 0; }
+    li { background: #fff; padding: 10px; margin-bottom: 5px; border-radius: 5px; box-shadow: 0 0 5px rgba(0,0,0,0.1); }
+    .person-btn { width: auto; margin-top: 0; }
+</style>
+</head>
+<body>
+
+<h1>Kalendarz</h1>
+
+<div id="navigation">
+    <button onclick="poprzedniMiesiac()">&#8592; Poprzedni miesiąc</button>
+    <span id="miesiacRok"></span>
+    <button onclick="nastepnyMiesiac()">Następny miesiąc &#8594;</button>
+</div>
+
+<div id="calendar"></div>
+
+<form id="wydarzenieForm">
+    <h2 id="selectedDateTitle"></h2>
+    <label>Godzina:</label>
+    <input type="time" id="godzina" required>
+    
+    <label>Opis wydarzenia:</label>
+    <input type="text" id="opis" required>
+    
+    <label>Osoba:</label>
+    <select id="osobaSelect" required>
+        <option value="">Wybierz osobę</option>
+    </select>
+    <button type="button" class="person-btn" onclick="dodajOsobe()">Dodaj nową osobę</button>
+    
+    <button type="submit">Dodaj wydarzenie</button>
+</form>
+
+<h2>Wydarzenia dnia:</h2>
+<ul id="wydarzeniaLista"></ul>
+
+<script>
+    let wydarzenia = JSON.parse(localStorage.getItem('wydarzenia')) || [];
+    let osoby = JSON.parse(localStorage.getItem('osoby')) || ["Jan", "Anna", "Marek"];
+    let selectedDate = null;
+
+    let today = new Date();
+    let currentMonth = today.getMonth();
+    let currentYear = today.getFullYear();
+
+    const calendar = document.getElementById('calendar');
+    const form = document.getElementById('wydarzenieForm');
+    const lista = document.getElementById('wydarzeniaLista');
+    const osobaSelect = document.getElementById('osobaSelect');
+    const selectedDateTitle = document.getElementById('selectedDateTitle');
+    const miesiacRok = document.getElementById('miesiacRok');
+
+    const nazwyMiesiecy = ["Styczeń","Luty","Marzec","Kwiecień","Maj","Czerwiec","Lipiec","Sierpień","Wrzesień","Październik","Listopad","Grudzień"];
+
+    function wyswietlOsoby() {
+        osobaSelect.innerHTML = '<option value="">Wybierz osobę</option>';
+        osoby.forEach(osoba => {
+            const option = document.createElement('option');
+            option.value = osoba;
+            option.textContent = osoba;
+            osobaSelect.appendChild(option);
+        });
+    }
+
+    function dodajOsobe() {
+        const nowaOsoba = prompt("Podaj imię nowej osoby:");
+        if(nowaOsoba && !osoby.includes(nowaOsoba)) {
+            osoby.push(nowaOsoba);
+            localStorage.setItem('osoby', JSON.stringify(osoby));
+            wyswietlOsoby();
+            osobaSelect.value = nowaOsoba;
+        }
+    }
+
+    function wyswietlKalendarz(miesiac, rok) {
+        calendar.innerHTML = '';
+        miesiacRok.textContent = `${nazwyMiesiecy[miesiac]} ${rok}`;
+
+        const pierwszaDzien = new Date(rok, miesiac, 1).getDay(); 
+        const dniWMiesiacu = new Date(rok, miesiac+1, 0).getDate();
+
+        for(let i=0; i<((pierwszaDzien+6)%7); i++) {
+            const emptyCell = document.createElement('div');
+            calendar.appendChild(emptyCell);
+        }
+
+        for(let dzien=1; dzien<=dniWMiesiacu; dzien++) {
+            const dayCell = document.createElement('div');
+            dayCell.className = 'day';
+            dayCell.innerHTML = `<div class="day-number">${dzien}</div>`;
+            dayCell.addEventListener('click', () => {
+                selectedDate = `${rok}-${String(miesiac+1).padStart(2,'0')}-${String(dzien).padStart(2,'0')}`;
+                selectedDateTitle.textContent = `Dodawanie wydarzenia na: ${selectedDate}`;
+                form.style.display = 'block';
+                wyswietlWydarzeniaDnia(selectedDate);
+            });
+            calendar.appendChild(dayCell);
+        }
+    }
+
+    function wyswietlWydarzeniaDnia(data) {
+        lista.innerHTML = '';
+        wydarzenia
+            .filter(w => w.data === data)
+            .sort((a,b) => a.godzina.localeCompare(b.godzina))
+            .forEach(w => {
+                const li = document.createElement('li');
+                li.textContent = `${w.godzina} - ${w.opis} (Osoba: ${w.osoba})`;
+                lista.appendChild(li);
+            });
+    }
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const godzina = document.getElementById('godzina').value;
+        const opis = document.getElementById('opis').value;
+        const osoba = osobaSelect.value;
+
+        if(selectedDate && godzina && opis && osoba) {
+            wydarzenia.push({data: selectedDate, godzina, opis, osoba});
+            localStorage.setItem('wydarzenia', JSON.stringify(wydarzenia));
+            wyswietlWydarzeniaDnia(selectedDate);
+            form.reset();
+        } else {
+            alert("Wszystkie pola muszą być wypełnione!");
+        }
+    });
+
+    function nastepnyMiesiac() {
+        currentMonth++;
+        if(currentMonth > 11) {
+            currentMonth = 0;
+            currentYear++;
+        }
+        wyswietlKalendarz(currentMonth, currentYear);
+    }
+
+    function poprzedniMiesiac() {
+        currentMonth--;
+        if(currentMonth < 0) {
+            currentMonth = 11;
+            currentYear--;
+        }
+        wyswietlKalendarz(currentMonth, currentYear);
+    }
+
+    // --- Inicjalizacja ---
+    wyswietlOsoby();
+    wyswietlKalendarz(currentMonth, currentYear);
+</script>
+
+</body>
+</html>
